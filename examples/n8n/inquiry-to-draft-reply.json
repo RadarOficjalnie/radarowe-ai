@@ -1,0 +1,145 @@
+{
+  "name": "Inquiry to reply draft (example)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Example only\n\nSanitized showcase workflow for Radarowe AI / Radar Recepcja.\n\n- Accepts a generic inquiry (website form or chat).\n- Hides email addresses and phone numbers before the model sees the text.\n- Calls an OpenAI-compatible API (for example Grok / xAI) using a credential you attach yourself.\n- Returns a reply draft. It does not send email, SMS, or chat messages.\n\nReplace `YOUR_LLM_CREDENTIAL` in the HTTP node with your own n8n credential. Do not put API keys in this file.",
+        "height": 400,
+        "width": 380,
+        "color": 6
+      },
+      "id": "example-note-001",
+      "name": "About this example",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inquiry-draft",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "example-webhook-001",
+      "name": "Incoming inquiry",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "webhookId": "example-webhook-id"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst message = String(body.message || body.text || '').trim();\nconst channel = String(body.channel || 'website').trim() || 'website';\nconst locale = String(body.locale || 'pl').trim() || 'pl';\n\nif (!message) {\n  throw new Error('Missing message');\n}\n\nconst redacted = message\n  .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[email hidden]')\n  .replace(/(\\+?\\d[\\d\\s().-]{7,}\\d)/g, '[phone hidden]');\n\nreturn [{\n  json: {\n    channel,\n    locale,\n    message_redacted: redacted\n  }\n}];\n"
+      },
+      "id": "example-code-001",
+      "name": "Hide contact details",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.x.ai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: 'grok-4',\n  temperature: 0.3,\n  messages: [\n    {\n      role: 'system',\n      content: 'You are an AI assistant for a local service business. Say that you are AI if asked. Answer only from the facts in this prompt. If the inquiry is a complaint, unusual, or about health, do not decide it: write a short draft that thanks the person and says a human will take over. Do not give a medical diagnosis. Write the draft in the same language as the inquiry. Do not invent prices, availability, or promises. Output only the draft reply, with no preamble.'\n    },\n    {\n      role: 'user',\n      content: 'Channel: ' + $json.channel + '\\nLocale: ' + $json.locale + '\\nInquiry (contact details already hidden):\\n' + $json.message_redacted\n    }\n  ]\n}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "example-http-001",
+      "name": "Draft reply with LLM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        400
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "YOUR_LLM_CREDENTIAL",
+          "name": "YOUR_LLM_CREDENTIAL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst draft = raw?.choices?.[0]?.message?.content\n  || raw?.data?.choices?.[0]?.message?.content\n  || '';\n\nif (!String(draft).trim()) {\n  throw new Error('The model returned an empty draft');\n}\n\nreturn [{\n  json: {\n    status: 'draft_ready',\n    delivery: 'none',\n    note: 'This example stops at a draft. It does not send a message.',\n    draft_reply: String(draft).trim()\n  }\n}];\n"
+      },
+      "id": "example-code-002",
+      "name": "Return draft only",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Incoming inquiry": {
+      "main": [
+        [
+          {
+            "node": "Hide contact details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hide contact details": {
+      "main": [
+        [
+          {
+            "node": "Draft reply with LLM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft reply with LLM": {
+      "main": [
+        [
+          {
+            "node": "Return draft only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

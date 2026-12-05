@@ -1,0 +1,23 @@
+# Local and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+
+# Secrets and credentials — never commit these
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets/
+**/secrets/
+
+# Dependencies and runtime
+node_modules/
+.n8n/
+dist/
+build/
